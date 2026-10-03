@@ -299,6 +299,35 @@
             .purchase-channel { grid-template-columns: 1fr; gap: 0.35rem; padding: 0.7rem 0; }
             .purchase-channel-title, .purchase-channel .btn { justify-self: center; margin-left: 0; }
         }
+        /* Mobile layout: keep cards readable without changing desktop sizing. */
+        @media (max-width: 768px) {
+            .container { width: 100%; max-width: 100%; padding-left: 1rem; padding-right: 1rem; }
+            .stats-container { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0.7rem; }
+            .stat-item { min-width: 0; padding: 0.9rem 0.55rem; }
+            .stat-number { font-size: clamp(1.45rem, 7vw, 2rem); }
+            .stat-label { font-size: 0.82rem; line-height: 1.45; }
+            .landing-panel, .action-card, .contact-pill, .purchase-channel, .comparison-table-wrapper {
+                max-width: 100%;
+            }
+            .landing-panel { padding: 1.25rem 1rem; }
+            .landing-panel h2, #comparison > .card-title, #features > .card-title {
+                font-size: 1.35rem;
+                line-height: 1.45;
+                overflow-wrap: anywhere;
+            }
+            .feature-highlight { gap: 0.75rem; }
+            .feature-highlight h3 { font-size: 1.05rem; }
+            .feature-highlight p { font-size: 0.9rem; line-height: 1.6; }
+            .action-card { min-height: 94px; padding: 0.9rem; }
+            .action-heading { gap: 0.35rem; }
+            .action-heading h3 { font-size: 0.95rem; overflow-wrap: anywhere; }
+            .action-card p { font-size: 0.82rem; line-height: 1.45; }
+            .action-icon { width: 2.55rem; height: 2.55rem; flex-basis: 2.55rem; font-size: 1.15rem; }
+            .purchase-channel { grid-template-columns: 1fr; padding: 0.8rem; gap: 0.45rem; }
+            .purchase-channel-title, .purchase-channel .btn { justify-self: center; margin-left: 0; }
+            .purchase-channel .btn { min-width: 9rem; }
+            .update-link { white-space: normal; overflow-wrap: anywhere; }
+        }
     </style>
 </head>
 
@@ -682,16 +711,36 @@
             header.classList.toggle('scrolled', window.scrollY > 50);
         });
 
-        function copyWechat() {
-            const text = document.getElementById('wechat-id').innerText;
-            navigator.clipboard.writeText(text).then(() => showToast()).catch(() => {
-                const ta = document.createElement("textarea");
-                ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("Copy"); ta.remove();
-                showToast();
-            });
+        function copyTextCompat(text, onSuccess, onFailure) {
+            const fallback = () => {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.top = '0';
+                ta.style.left = '-9999px';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.setSelectionRange(0, ta.value.length);
+                let copied = false;
+                try { copied = document.execCommand('copy'); } catch (error) { copied = false; }
+                ta.remove();
+                copied ? onSuccess() : onFailure();
+            };
+            if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(onSuccess).catch(fallback);
+            } else {
+                fallback();
+            }
         }
-        function showToast() {
+        function copyWechat() {
+            const text = document.getElementById('wechat-id').innerText.trim();
+            copyTextCompat(text, () => showToast(), () => showToast('Copy failed. Long-press the WeChat ID.'));
+        }
+        function showToast(message) {
             const t = document.getElementById('copy-toast');
+            if (message) t.textContent = message;
             t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2000);
         }
         function copyRechargeWechat() {
@@ -706,10 +755,14 @@
                     t.textContent = 'WeChat ID Copied';
                 }, 3500);
             };
-            navigator.clipboard.writeText(text).then(notify).catch(() => {
-                const ta = document.createElement('textarea');
-                ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('Copy'); ta.remove();
-                notify();
+            copyTextCompat(text, notify, () => {
+                const t = document.getElementById('copy-toast');
+                t.textContent = 'Copy failed. Long-press caicats to copy.';
+                t.classList.add('show');
+                setTimeout(() => {
+                    t.classList.remove('show');
+                    t.textContent = 'WeChat ID Copied';
+                }, 3500);
             });
         }
         (function initBookmarkPrompt() {
